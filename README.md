@@ -1,35 +1,42 @@
 # Fire Project (AI CCTV Fire Detection System)
 
-이 저장소는 **지능형 CCTV 화재 감지 시스템**의 통합 프로젝트입니다.  
-로컬 환경에서 Backend(FastAPI) + DB(MySQL) + Frontend(Vue) + AI(추론) 구성요소를 연결하여  
-**시연 및 기능 검증**이 가능하도록 구성합니다.
+이 저장소는 **지능형 CCTV 화재 감지 시스템** 통합 프로젝트입니다.
+로컬 환경에서 Backend(FastAPI) + DB(MySQL) + Frontend(Vue) + AI(추론)를 연결하여
+**시연 및 기능 검증**이 가능한 상태를 목표로 합니다.
 
 ---
 
-## Project Structure
+## 구조
 
 - `backend/` : FastAPI 기반 Backend API
 - `frontend/` : Vue 기반 Frontend UI
-- `docs/backend/` : Backend 문서(기준/누적/명령/README)
-- `docs/frontend/` : Frontend 문서(기준/누적/명령)
-- `videos/` : 시연용 영상(컨테이너에 마운트)
+- `docs/backend/` : Backend 문서
+- `docs/frontend/` : Frontend 문서
+- `videos/` : 시연용 영상(컨테이너 마운트용)
 - `weights/` : AI 모델 파일
 
 ---
 
-## Quick Start (시연/원클릭 기준: 8000)
+## 빠른 시작
 
-> 목표: **docker compose up 한 번 + FE 실행 한 번 + AI 실행 한 번**으로 전체 기능이 동작하는 상태를 만든다.  
-> 기준 포트: **backend=8000** (backend-dev=8001은 검증용 옵션)
+### 목표
+- `docker compose`로 DB/Backend 실행
+- `npm run dev`로 Frontend 실행
+- AI 이벤트 생성 스크립트로 실시간 검증
 
-### 0) 전제
-- WSL/Ubuntu 기준 명령입니다.
-- DB/BE는 Docker Compose로 기동합니다.
-- FE는 Vite dev 서버로 기동합니다. (Electron 패키징 전 단계)
+### 기본 포트
+- Backend: `8000`
+- Backend-dev(검증용): `8001`
+- Frontend: `5173`
+
+### 전제
+- WSL/Ubuntu 환경을 기준으로 작성되었습니다.
+- Backend/DB는 Docker Compose로 실행합니다.
+- Frontend는 Vite 개발 서버로 실행합니다.
 
 ---
 
-### 1) Backend + DB 기동 (8000)
+### 1) Backend + DB 실행
 ```bash
 cd ~/Projects/fire-project
 docker compose up -d --build db backend
@@ -37,52 +44,62 @@ docker compose ps
 curl -s http://localhost:8000/api/health | python3 -m json.tool
 ```
 
-> 필요 시(개발/검증용): backend-dev(8001)
+> 검증용으로 `backend-dev`를 사용할 수 있습니다.
 ```bash
-# 선택: 개발/검증용
 docker compose up -d --build backend-dev
 curl -s http://localhost:8001/api/health | python3 -m json.tool
 ```
 
 ---
 
-### 2) Frontend 기동 (proxy → backend:8000)
+### 2) Frontend 실행
 ```bash
 cd ~/Projects/fire-project/frontend
 npm install
 npm run dev
 ```
 
-- FE는 항상 상대경로(`/api/*`)로 호출합니다.
-- `frontend/vite.config.js` proxy target은 `http://localhost:8000`으로 고정합니다.
+- Frontend는 `/api/*` 요청을 프록시합니다.
+- `frontend/vite.config.js`의 proxy target은 `http://localhost:8000`으로 설정되어 있습니다.
 
 ---
 
-### 3) AI 추론 실행 (events 생성 → FE 실시간 반영)
-> WSL 환경에서는 `python` 대신 **python3** 를 사용합니다.
-
+### 3) AI 이벤트 생성
 ```bash
 cd ~/Projects/fire-project
-python3 scripts/ai_send_event_normalized.py   --api http://localhost:8000   --source-mode mjpeg   --group-no 1   --slots "8"   --weights weights/fire4.pt   --imgsz 640   --conf 0.20   --every 1   --streak 1   --cooldown-sec 0   --fire-score-min 0.50   --smoke-score-min 0.50   --poll-sleep 0.05   --debug
+python3 scripts/ai_send_event_normalized.py \
+  --api http://localhost:8000 \
+  --source-mode mjpeg \
+  --group-no 1 \
+  --slots "8" \
+  --weights weights/fire4.pt \
+  --imgsz 640 \
+  --conf 0.20 \
+  --every 1 \
+  --streak 1 \
+  --cooldown-sec 0 \
+  --fire-score-min 0.50 \
+  --smoke-score-min 0.50 \
+  --poll-sleep 0.05 \
+  --debug
 ```
+
+> WSL 환경에서는 `python3`를 사용합니다.
 
 ---
 
-### 4) 기능 빠른 점검 체크
+### 4) 기본 점검 명령
 ```bash
-# CCTV 목록
 curl -s "http://localhost:8000/api/cctv?group_no=1&limit=200&offset=0" | python3 -m json.tool
-
-# 활성 이벤트(그룹)
 curl -s "http://localhost:8000/api/events/active/list?group_no=1" | python3 -m json.tool
-
-# 사용자 검증(비밀번호 찾기 게이트)
-curl -s -X POST "http://localhost:8000/api/users/verify"   -H "Content-Type: application/json"   -d '{"userId":"admin","company_name":"테스트회사2"}' | python3 -m json.tool
+curl -s -X POST "http://localhost:8000/api/users/verify" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"admin","company_name":"테스트회사2"}' | python3 -m json.tool
 ```
 
 ---
 
-### 5) 종료/정리
+### 5) 종료
 ```bash
 cd ~/Projects/fire-project
 docker compose down
@@ -90,9 +107,7 @@ docker compose down
 
 ---
 
-## Run (Docker Compose)
-
-> 프로젝트는 Docker Compose 기반으로 실행됩니다.
+## Docker Compose 실행
 
 ```bash
 cd ~/Projects/fire-project
@@ -104,55 +119,44 @@ docker compose ps
 
 ## Backend
 
-- API base: `http://localhost:8000`
-- Backend 문서: `docs/backend/README.md`
+- API 기본 URL: `http://localhost:8000`
+- 문서: `docs/backend/README.md`
 
-### 주요 기능 (시연/검증 관점)
+### 주요 API
+- `GET /api/cctv?group_no={1..16}&limit=200&offset=0`
+- `POST /api/cctv`
+- `PATCH /api/cctv/{id}`
+- `DELETE /api/cctv/{id}`
+- `GET /api/streams/{group}/mosaic.mjpg`
+- `GET /api/streams/{group}/{slot}.mjpg`
 
-- CCTV 관리 API
-  - 목록: `GET /api/cctv?group_no={1..16}&limit=200&offset=0`
-  - 등록: `POST /api/cctv`
-  - 수정: `PATCH /api/cctv/{id}`
-  - 삭제: `DELETE /api/cctv/{id}`
-
-- 스트림 API (MJPEG)
-  - 모자이크: `GET /api/streams/{group}/mosaic.mjpg`
-  - 개별: `GET /api/streams/{group}/{slot}.mjpg`
-
-### 삭제 정책 (중요)
-
-- CCTV 삭제는 **슬롯 고정 정책**을 따릅니다.  
-  즉, **row를 실제로 DELETE 하지 않고**, `device_id/location/status` 등을 초기화하여 **빈 슬롯**으로 만듭니다.
-- 이렇게 해야 `cctv.id`가 고정되어, AI 이벤트/로그/파일 저장이 안정적으로 연결됩니다.
+### CCTV 삭제 정책
+- CCTV 삭제 시 row를 실제 삭제하지 않고 `device_id`, `location`, `status` 등을 초기화하여 빈 슬롯으로 만듭니다.
+- 이렇게 하면 `cctv.id`가 고정되어 AI 이벤트, 로그, 파일 저장 연결이 안정적으로 유지됩니다.
 
 ---
 
 ## Frontend
 
-- Dev server: `http://localhost:5173`
-- Frontend 기능 기준 문서: `docs/frontend/AI_PROJECT_FE_FUNCTIONAL_SPEC.md`
+- 개발 서버: `http://localhost:5173`
+- 문서: `docs/frontend/AI_PROJECT_FE_FUNCTIONAL_SPEC.md`
 - Frontend README: `frontend/README.md`
 
-### 스트림 UI 정책 (확정)
+### 스트림 UI
+- 모자이크 화면: `/api/streams/{group}/mosaic.mjpg`
+- 상세 모달: `/api/streams/{group}/{slot}.mjpg`
 
-- 그리드 화면: **모자이크 1연결**
-  - `/api/streams/{group}/mosaic.mjpg`
-- 상세 모달: **개별 스트림 1연결**
-  - `/api/streams/{group}/{slot}.mjpg`
-
-### ManageView 정책 (확정)
-
-- 그룹(1~16) × 슬롯(1~12) 구조
-- CCTV 번호: `{group}-{slot}` 고정 (표시 전용)
-- CCTV 위치(location): 수정 가능
-- CCTV 연동 코드(device_id): 등록 후 수정하지 않음 (읽기 전용)
-  - 시연 환경에서는 `device_id`에 영상 파일명(`test.mp4`, `test1.mp4`, `test2.mp4`)을 입력
-- 추가: 모달(추가/취소)로 등록
-- 삭제: 확인 모달(삭제/취소) 후 실제 DELETE
+### ManageView
+- 그룹 1~16, 슬롯 1~12 구조
+- CCTV 번호는 `{group}-{slot}` 고정 표시
+- CCTV 위치(`location`) 수정 가능
+- CCTV 연동 코드(`device_id`)는 등록 후 수정 불가
+- 시연 환경에서는 `device_id`로 영상 파일명(`test.mp4`, `test1.mp4` 등)을 사용
+- 추가/삭제는 모달로 처리
 
 ---
 
-## Docs
+## 문서
 
 ### Backend
 - `docs/backend/README.md`
@@ -168,87 +172,33 @@ docker compose ps
 
 ---
 
-이 README는 **프로젝트 루트(통합 진입점)** 문서입니다.  
-세부 정책과 구현 기준은 각 Backend / Frontend 문서를 기준으로 합니다.
+## 변경 사항 기록
 
+### 2025-12-29
+- `POST /api/ai/detections` → `event_session` 기반 세션 유지 및 overlay cache 갱신
+- `GET /api/streams/{group}/mosaic.mjpg`에서 12칸 모자이크 및 overlay 렌더링 지원
+- `GET /api/streams/{group}/{slot}.mjpg`에서 단일 슬롯 overlay 렌더링 지원
+- `GET /api/debug/overlay/{group}/{slot}`로 서버 overlay cache 확인
 
----
-
-## 2025-12-29 – 최근 변경 사항 반영 (Backend/Frontend/Docs)
-
-### Backend
-- `POST /api/ai/detections` 인입 → `event_session` 기반 세션 유지 + overlay cache 갱신
-- `GET /api/streams/{group}/mosaic.mjpg` (12칸 1연결) + overlay 렌더링
-- `GET /api/streams/{group}/{slot}.mjpg` (단일 슬롯) + overlay 렌더링
-- `GET /api/debug/overlay/{group}/{slot}` (서버 overlay cache 확인)
-
-### Docs
-- Backend/Frontend 문서에 Overlay/Streams/Debug 관련 내용을 누적 반영
-
-### (참고) 변경된/추가된 주요 경로
-- `backend/app/routers/streams.py`
-- `backend/app/routers/ai_detections.py`
-- `backend/app/services/event_session.py`
-- `backend/app/routers/ws_events.py`
-- `backend/app/services/ws_events.py`
-- `scripts/ai_send_event.py`
-- `docs/backend/*`
-- `docs/frontend/*`
+### 2025-12-30
+- 이벤트 파일 저장/메타 처리 동작 관련 운영/검증 메모 누적
 
 ---
 
-## 2025-12-30 – 운영/검증 메모 누적 (Storage/SMS/FE)
+## 이벤트 파일 저장 경로
 
-### Backend Storage (이벤트 파일 저장 경로 및 현재 동작 확인)
+컨테이너 내부 규칙:
+- `/data/events/{event_id}/snapshot.jpg`
+- `/data/events/{event_id}/clip.mp4`
+- `/data/events/{event_id}/snapshot.meta.json`
+- `/data/events/{event_id}/clip.meta.json`
 
-Backend 컨테이너 내부에서 이벤트 파일 경로는 아래 규칙으로 산출됩니다.
+일부 이벤트는 실제 파일을 포함하고 있으며, 일부는 메타만 생성되는 상태입니다.
 
-- 대표 이미지(스냅샷): `/data/events/{event_id}/snapshot.jpg`
-- 대표 클립: `/data/events/{event_id}/clip.mp4`
-- 메타 파일:
-  - `/data/events/{event_id}/snapshot.meta.json`
-  - `/data/events/{event_id}/clip.meta.json`
+---
 
-예시(event_id=59):
+> 이 README는 프로젝트 루트의 통합 진입 문서입니다. 세부 구현과 정책은 각 Backend/Frontend 문서를 참고하세요.
 
-```bash
-docker compose exec -T backend python -c "from app.services.storage import get_snapshot_path, get_clip_path; print('snapshot=', get_snapshot_path(59)); print('clip=', get_clip_path(59))"
-# snapshot= /data/events/59/snapshot.jpg
-# clip= /data/events/59/clip.mp4
-```
-
-현재 확인된 상태는 아래와 같습니다.
-
-- `/data/events/59/` 폴더는 존재하지만 `snapshot.jpg`, `clip.mp4`는 없고,
-  `snapshot.meta.json`, `clip.meta.json`만 존재합니다.
-- 메타 내용은 “placeholder_only” 상태를 명시하고 있으며,
-  실제 이미지/클립 입력(저장) 로직이 연결되기 전까지는 메타만 생성되는 흐름이 존재합니다.
-
-```bash
-docker compose exec -T backend sh -lc "ls -la /data/events/59 || true; find /data/events/59 -maxdepth 2 -type f -print || true"
-docker compose exec -T backend sh -lc "echo '--- snapshot.meta.json'; cat /data/events/59/snapshot.meta.json; echo; echo '--- clip.meta.json'; cat /data/events/59/clip.meta.json; echo"
-```
-
-샘플로 일부 이벤트에는 파일이 존재하는 것이 확인되었습니다.
-
-- 예: `/data/events/26/` 에 `snapshot.jpg`, `clip.mp4` 존재
-- 예: `/data/events/1/` 에 `clip.mp4` 존재
-
-```bash
-docker compose exec -T backend sh -lc "find /data/events -maxdepth 3 -type f \( -name snapshot.jpg -o -name clip.mp4 \) | tail -n 30"
-```
-
-프로젝트 루트 기준으로 데이터 폴더 후보를 확인한 결과(호스트):
-
-- `./data` 디렉토리가 존재합니다.
-- 컨테이너 내부 `/data`는 이 호스트 `./data`와 볼륨 마운트로 연결되어야 “재부팅 이후에도 파일이 남는 구조”가 됩니다.
-  (볼륨/마운트가 맞지 않으면 컨테이너 재생성 시 파일이 사라질 수 있습니다.)
-
-```bash
-cd ~/Projects/fire-project
-ls -la
-find . -maxdepth 4 -type d \( -iname "*data*" -o -iname "*storage*" -o -iname "*snap*" -o -iname "*clip*" \) -print
-```
 
 ### Backend OpenAPI (현재 노출 경로 확인)
 
