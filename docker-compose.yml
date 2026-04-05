@@ -1,0 +1,110 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: fire_db
+      TZ: Asia/Seoul
+    command: ["--default-time-zone=+09:00"]
+    ports:
+      - "13306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./backend/db_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # (prod/시연) 고정 이미지 실행용 (운영 포트: 8000 단일)
+  backend:
+    build:
+      context: ./backend
+    image: fire-backend:dev
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Seoul
+
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: fire_db
+
+      SMS_PROVIDER: "real"
+      SMS_REAL_ENABLED: "1"
+      SMS_DRY_RUN_DEFAULT: "1"
+      SMS_AUTO_ENABLED: "1"
+
+      EVENT_END_HOLD_SEC: "10"
+      DATA_ROOT: "/data"
+
+      # ✅ Frontend dist 서빙 (Electron/prod)
+      FRONTEND_DIST: "/app/frontend_dist"
+
+      # ✅ 스냅샷: 컨테이너가 자기 자신(backend:8000)으로 overlay.jpg 호출
+      SELF_HTTP_PORT: "8000"
+      SELF_BASE_URL: "http://127.0.0.1:8000"
+
+    volumes:
+      - ./data:/data
+      - ./videos:/app/videos:ro
+      # ✅ Vue build output mount (host -> container)
+      - ./frontend/dist:/app/frontend_dist:ro
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # (dev/개발) 기본 비활성: profile=dev일 때만 기동
+  backend-dev:
+    profiles: ["dev"]
+    build:
+      context: ./backend
+    image: fire-backend:dev
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Seoul
+
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: fire_db
+
+      SMS_PROVIDER: "real"
+      SMS_REAL_ENABLED: "1"
+      SMS_DRY_RUN_DEFAULT: "1"
+      SMS_AUTO_ENABLED: "1"
+
+      EVENT_END_HOLD_SEC: "10"
+      DATA_ROOT: "/data"
+
+      # ✅ Frontend dist(선택)
+      FRONTEND_DIST: "/app/frontend_dist"
+
+      # ✅ 스냅샷: 컨테이너가 자기 자신(backend-dev:8001)으로 overlay.jpg 호출
+      SELF_HTTP_PORT: "8001"
+      SELF_BASE_URL: "http://127.0.0.1:8001"
+
+    volumes:
+      - ./backend/app:/app/app
+      - ./data:/data
+      - ./videos:/app/videos:ro
+      # dev에서도 dist 확인이 필요하면 유지
+      - ./frontend/dist:/app/frontend_dist:ro
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
